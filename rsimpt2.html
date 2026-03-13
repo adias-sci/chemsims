@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Virtual Lab: Reaction Rates</title>
+    <style>
+        :root {
+            --bg-color: #f1f5f9;
+            --bench-top: #cbd5e1;
+            --panel-bg: #ffffff;
+            --primary: #3b82f6;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --water-cold: rgba(167, 207, 233, 0.75);
+            --water-room: rgba(93, 173, 226, 0.75);
+            --water-hot: rgba(235, 105, 105, 0.75);
+            --glass: rgba(255, 255, 255, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.9);
+            --wood: #8B5A2B;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; padding: 0; background-color: var(--bg-color);
+            color: #1e293b; user-select: none;
+        }
+
+        #main-header {
+            background-color: #1e293b; color: white; padding: 15px 20px;
+            text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            position: relative; z-index: 50;
+        }
+        h1 { font-size: 1.6rem; margin: 0; }
+        
+        /* 3-Column Layout */
+        .container { 
+            display: flex; flex-direction: row; gap: 20px; padding: 20px;
+            height: calc(100vh - 65px); max-width: 1800px; margin: 0 auto; box-sizing: border-box;
+        }
+
+        .panel-title { margin-top: 0; color: #334155; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 20px; font-size: 1.3rem; }
+
+        /* --- Left: Materials Panel --- */
+        .materials-panel {
+            flex: 1.2; min-width: 320px; background: var(--panel-bg);
+            border-radius: 12px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+            border: 1px solid #cbd5e1; overflow-y: auto; display: flex; flex-direction: column;
+        }
+
+        .hint-box {
+            background: var(--primary); color: white; padding: 12px; text-align: center;
+            font-weight: bold; border-radius: 8px; font-size: 1rem; margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 2px solid #2563eb;
+            position: sticky; top: 0; z-index: 40;
+        }
+
+        .beaker-row {
+            display: flex; justify-content: space-around; align-items: flex-end; gap: 10px;
+            padding-bottom: 15px; border-bottom: 15px solid var(--wood); margin-bottom: 30px;
+        }
+
+        .setup-row {
+            display: flex; flex-direction: row; justify-content: space-around; align-items: flex-end; gap: 20px;
+        }
+
+        /* --- Middle: Reaction Station --- */
+        .reactions-panel {
+            flex: 1.5; min-width: 400px; background: var(--panel-bg);
+            border-radius: 12px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+            border: 1px solid #cbd5e1; display: flex; flex-direction: column; overflow-y: auto;
+        }
+
+        .reaction-station-inner {
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: linear-gradient(to bottom, #f8fafc 40%, var(--bench-top) 40%, var(--bench-top) 95%, #94a3b8 95%);
+            padding: 40px 20px; border-radius: 8px; border: 1px solid #cbd5e1; flex-grow: 1; min-height: 400px;
+        }
+
+        /* --- Right: Assignment Panel --- */
+        .assignment-panel { 
+            flex: 1.5; min-width: 450px; background: var(--panel-bg); display: flex; flex-direction: column;
+            border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); border: 1px solid #cbd5e1;
+            overflow: hidden;
+        }
+        .assignment-scroll { overflow-y: auto; flex-grow: 1; padding-bottom: 30px; }
+
+        /* --- Components --- */
+        .source-beaker {
+            width: 70px; height: 90px; border: 3px solid var(--glass-border); border-top: none;
+            border-radius: 0 0 10px 10px; background: rgba(226, 232, 240, 0.4); position: relative;
+            cursor: pointer; transition: transform 0.2s; box-shadow: inset -5px -5px 15px rgba(0,0,0,0.1);
+        }
+        .source-beaker:hover { transform: scale(1.05); }
+        .source-beaker::after {
+            content: attr(data-label); position: absolute; bottom: -25px; left: 50%;
+            transform: translateX(-50%); font-size: 0.75rem; font-weight: bold; white-space: nowrap; color: #333;
+        }
+        .liquid { position: absolute; bottom: 0; width: 100%; height: 70%; border-radius: 0 0 7px 7px; transition: height 0.3s; }
+        .liquid.cold { background-color: var(--water-cold); }
+        .liquid.room { background-color: var(--water-room); }
+        .liquid.hot { background-color: var(--water-hot); }
+
+        .prep-area {
+            background: #f8fafc; border: 2px dashed #94a3b8; border-radius: 10px;
+            display: flex; flex-direction: column; align-items: center; padding: 15px; gap: 15px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); flex-grow: 1;
+        }
+        
+        .bottle-btn {
+            background: #ffffff; border: 2px solid #cbd5e1; border-radius: 8px; padding: 10px; width: 100%; box-sizing: border-box;
+            cursor: pointer; text-align: center; font-weight: bold; color: #1e293b; transition: 0.2s;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .bottle-btn:hover { border-color: var(--primary); background: #eff6ff; }
+        .bottle-btn:active { transform: scale(0.95); }
+        .antacid-box {
+            background: var(--primary); color: white; width: 50px; height: 35px;
+            border-radius: 4px; display: flex; align-items: center; justify-content: center;
+            font-size: 0.65rem; font-weight: bold; border: 2px solid #1e293b; margin-bottom: 5px;
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+        }
+
+        .tablet-box {
+            width: 90px; height: 90px; background: #475569; border: 3px solid #1e293b; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; cursor: grab; position: relative;
+            flex-direction: column; transition: 0.2s; box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        .tablet-box::before { content: "Prep Tray"; position: absolute; top: -22px; font-size: 0.8rem; font-weight: bold; color: #1e293b; }
+        .tablet-visual { pointer-events: none; animation: popIn 0.3s ease-out; }
+        @keyframes popIn { 0% { transform: scale(0); } 80% { transform: scale(1.2); } 100% { transform: scale(1); } }
+        
+        .tablet-whole { width: 40px; height: 40px; background: #ffffff; border: 2px solid #94a3b8; border-radius: 50%; box-shadow: 2px 2px 5px rgba(0,0,0,0.3); }
+        .tablet-cut { width: 40px; height: 40px; background: transparent; border-radius: 50%; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+        .tablet-cut div { background: #ffffff; border: 1px solid #94a3b8; border-radius: 100% 0 0 0; box-shadow: 1px 1px 2px rgba(0,0,0,0.3); }
+        .tablet-crushed { width: 50px; height: 25px; background: #ffffff; border: 1px dashed #94a3b8; border-radius: 5px; position: relative; box-shadow: 1px 1px 3px rgba(0,0,0,0.3); }
+        .tablet-crushed::after { content: '∴'; position: absolute; font-size: 20px; color: #94a3b8; top: -5px; left: 15px; }
+
+        .tools-col { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+        .tool-btn {
+            background: white; border: 2px solid #cbd5e1; padding: 8px; border-radius: 6px;
+            cursor: pointer; font-weight: bold; transition: 0.2s; font-size: 0.85rem; text-align: center;
+        }
+        .tool-btn:hover:not(:disabled) { background: #f1f5f9; border-color: var(--primary); }
+        .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; background: #e2e8f0; }
+        .tool-btn.active-tool { border-color: var(--warning); background: #fffbeb; box-shadow: 0 0 8px rgba(245, 158, 11, 0.4); }
+
+        .cylinder-area { display: flex; flex-direction: column; align-items: center; }
+        .graduated-cylinder {
+            width: 35px; height: 180px; border: 3px solid var(--glass-border); border-top: none;
+            border-radius: 0 0 10px 10px; background: rgba(226, 232, 240, 0.4); position: relative; cursor: grab;
+            box-shadow: inset -3px -3px 10px rgba(0,0,0,0.1); z-index: 10; transition: 0.2s;
+        }
+        .cylinder-marks {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(to bottom, transparent, transparent 18px, rgba(0,0,0,0.3) 18px, rgba(0,0,0,0.3) 20px); pointer-events: none;
+        }
+        .graduated-cylinder .liquid { height: 0; border-radius: 0 0 7px 7px; transition: height 0.5s; }
+
+        .rack-area {
+            display: flex; align-items: flex-end; gap: 20px; padding: 20px 30px;
+            background: var(--wood); border-radius: 10px; box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            border-bottom: 10px solid #5c3a18; width: 100%; box-sizing: border-box; justify-content: space-around;
+        }
+        .test-tube-container { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .test-tube {
+            width: 45px; height: 160px; border: 3px solid var(--glass-border); border-top: none;
+            border-radius: 0 0 20px 20px; background: rgba(255, 255, 255, 0.2); position: relative;
+            box-shadow: inset -3px -3px 10px rgba(0,0,0,0.1); transition: all 0.2s; cursor: pointer;
+            margin-bottom: 35px;
+        }
+        .test-tube::before {
+            content: attr(data-label); position: absolute; bottom: -30px; left: 50%;
+            transform: translateX(-50%); font-size: 0.75rem; font-weight: bold; color: white;
+            background: #1e293b; padding: 4px 8px; border-radius: 4px; white-space: nowrap;
+        }
+        .test-tube .liquid { height: 0; border-radius: 0 0 17px 17px; transition: height 0.5s; position: absolute; bottom: 0; width: 100%; z-index: 1;}
+        
+        .in-tube-tablet {
+            position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+            background: white; z-index: 2; display: none; box-shadow: inset -1px -1px 3px rgba(0,0,0,0.2);
+        }
+        .in-tube-tablet.whole { width: 30px; height: 12px; border-radius: 6px; }
+        .in-tube-tablet.cut { width: 25px; height: 25px; background: transparent; border: 3px dashed white; border-radius: 5px; box-shadow: none; }
+        .in-tube-tablet.crush { width: 35px; height: 6px; border-radius: 2px; }
+
+        .timer-display { background: #1e293b; color: var(--success); font-family: monospace; padding: 4px 8px; border-radius: 4px; font-size: 0.9rem; width: 55px; text-align: center; font-weight: bold; }
+        .clean-btn { font-size: 0.75rem; padding: 4px 8px; background: #ef4444; color: white; border: none; border-radius: 3px; cursor: pointer; display: none; margin-top: 5px; width: 100%; }
+        .clean-btn:hover { background: #dc2626; }
+
+        .global-start-btn {
+            background: var(--success); color: white; border: none; padding: 15px;
+            font-size: 1.1rem; font-weight: bold; border-radius: 8px; cursor: pointer;
+            margin-top: 20px; width: 100%; box-shadow: 0 4px 6px rgba(0,0,0,0.2); transition: 0.3s;
+        }
+        .global-start-btn:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; box-shadow: none; }
+        .global-start-btn:not(:disabled) { animation: pulse-green 1.5s infinite; }
+        .global-start-btn:hover:not(:disabled) { background: #16a34a; }
+
+        /* Highlights */
+        .selected-tool { border-color: #fde047 !important; box-shadow: 0 0 15px #fde047, inset 0 0 10px #fde047 !important; transform: translateY(-5px); cursor: pointer !important; }
+        .highlight { border-color: var(--success) !important; box-shadow: 0 0 15px var(--success) !important; transform: translateY(-5px); }
+        .bubble { position: absolute; bottom: 5px; background: rgba(255,255,255,0.8); border-radius: 50%; animation: floatUp ease-in infinite; z-index: 3; }
+        @keyframes floatUp { 0% { transform: translateY(0) scale(0.5); opacity: 1; } 100% { transform: translateY(-130px) scale(1.2); opacity: 0; } }
+
+        /* Assignment Tabs */
+        .tabs { display: flex; background: #f1f5f9; border-bottom: 2px solid #cbd5e1; border-radius: 12px 12px 0 0; }
+        .tab { flex: 1; text-align: center; padding: 15px 5px; cursor: pointer; font-weight: bold; color: #64748b; font-size: 0.95rem; transition: 0.2s; }
+        .tab:hover { background: #e2e8f0; }
+        .tab.active { background: var(--panel-bg); color: var(--primary); border-bottom: 3px solid var(--primary); }
+        .tab-content { padding: 20px; display: none; }
+        .tab-content.active { display: block; }
+
+        .phase-box { border: 2px solid var(--primary); border-radius: 8px; padding: 15px; background: #eff6ff; margin-bottom: 15px; }
+        .phase-box h3 { margin: 0 0 10px 0; color: var(--primary); font-size: 1.1rem; display: flex; justify-content: space-between;}
+        .phase-box ul { margin: 0; padding-left: 20px; font-size: 0.95rem; color: #334155; line-height: 1.5; }
+        .progress-text { font-weight: bold; color: var(--warning); background: #fffbeb; padding: 5px 10px; border-radius: 5px; text-align: center; margin-top: 15px; border: 1px dashed var(--warning); }
+        
+        .advance-btn {
+            background: var(--success); color: white; border: none; padding: 12px; border-radius: 5px; cursor: pointer;
+            font-weight: bold; width: 100%; margin-top: 15px; font-size: 1rem; display: none; animation: pulse-green 1.5s infinite;
+        }
+
+        /* Grouped Table Styles */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9rem; }
+        th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: center; }
+        thead th { background: #1e293b; color: white; }
+        .group-header th { padding: 8px; font-size: 0.95rem; text-align: left; }
+        .cold-header th { background: #e0f2fe; color: #0369a1; border-bottom: 2px solid #bae6fd; }
+        .room-header th { background: #f0fdf4; color: #15803d; border-bottom: 2px solid #bbf7d0; }
+        .hot-header th { background: #fee2e2; color: #b91c1c; border-bottom: 2px solid #fecaca; }
+        .average-row td { background: #f8fafc; font-weight: bold; border-top: 2px solid #cbd5e1; }
+
+        /* Questions & Form Fields */
+        .student-name-input { width: 100%; max-width: 300px; padding: 10px; border-radius: 4px; border: 2px solid #cbd5e1; font-size: 1rem; margin-bottom: 20px; box-sizing: border-box; font-family: inherit;}
+        
+        .question { margin-bottom: 20px; page-break-inside: avoid; }
+        .question label { display: block; font-weight: bold; margin-bottom: 8px; font-size: 0.95rem; line-height: 1.4; color: #1e293b;}
+        
+        /* Auto-expanding text area styles */
+        textarea { 
+            width: 100%; 
+            min-height: 70px; /* larger default */
+            padding: 12px; 
+            border-radius: 6px; 
+            border: 2px solid #cbd5e1; 
+            font-family: inherit; 
+            font-size: 0.95rem;
+            line-height: 1.5;
+            resize: none; /* User can't manually drag, it auto-expands */
+            box-sizing: border-box; 
+            overflow: hidden; /* Hide scrollbar for smooth auto-growth */
+            transition: border-color 0.2s;
+        }
+        textarea:focus { outline: none; border-color: var(--primary); }
+
+        .action-btn { background: var(--primary); color: white; border: none; padding: 12px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 10px; font-size: 1.1rem; }
+
+        /* Popup Modal Overlay */
+        #phasePopupOverlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.7); z-index: 100; justify-content: center; align-items: center;
+            backdrop-filter: blur(3px);
+        }
+        .popup-card {
+            background: white; padding: 30px; border-radius: 12px; text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3); max-width: 400px;
+            animation: popIn 0.3s ease-out forwards;
+        }
+
+        /* --- PRINT STYLES - FORMAL LAB REPORT --- */
+        .print-header { display: none; } /* Hidden normally */
+        
+        @media print {
+            /* Hide the web UI elements */
+            #main-header, .materials-panel, .reactions-panel, .tabs, .action-btn, .advance-btn, .hint-box, .progress-text, #phaseBox, #completeMsg { 
+                display: none !important; 
+            }
+            
+            /* Expand container to be normal paper */
+            body, .container { background: white; height: auto; display: block; padding: 0; margin: 0; color: black; }
+            
+            /* Make assignment panel span full width */
+            .assignment-panel { flex: none; width: 100%; border: none; box-shadow: none; overflow: visible; display: block; margin: 0; padding: 0;}
+            .assignment-scroll { overflow: visible; display: block; padding: 0;}
+            
+            /* Force Data and Questions to display sequentially on paper */
+            #dataTab { display: block !important; overflow: visible; margin-bottom: 30px;}
+            #questionsTab { display: block !important; overflow: visible; }
+            #instructionsTab { display: none !important; }
+            
+            /* Formal Lab Report Header Formatting */
+            .print-header { 
+                display: block !important; 
+                text-align: center; 
+                margin-bottom: 30px; 
+                padding-bottom: 20px;
+                border-bottom: 2px solid #000;
+            }
+            .print-header h1 { font-size: 24pt; margin-bottom: 10px; font-family: serif;}
+            .print-header .meta-info { display: flex; justify-content: space-between; font-size: 12pt; margin-top: 20px; font-family: sans-serif; }
+            
+            /* Hide the student name input box in questions tab, since it's now in the header */
+            #nameInputField { display: none !important; }
+
+            /* Textarea formatting for print */
+            textarea { 
+                border: 1px solid #999 !important; 
+                background: transparent !important; 
+                color: black !important;
+                height: auto !important; /* Force height auto */
+                overflow: visible !important;
+            }
+            
+            /* Enforce clean page breaks */
+            .question { page-break-inside: avoid; margin-bottom: 25px; }
+            table { page-break-inside: auto; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            thead { display: table-header-group; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Formal Print Header (Only visible when printing) -->
+<div class="print-header">
+    <h1>Reaction Rates & Collision Theory</h1>
+    <h3>Formal Lab Report</h3>
+    <div class="meta-info">
+        <div style="text-align: left;">
+            <strong>Student Name:</strong> <span id="printStudentName">_______________________</span>
+        </div>
+        <div style="text-align: right;">
+            <strong>Date:</strong> _______________________
+        </div>
+    </div>
+</div>
+
+<!-- Popup Modal -->
+<div id="phasePopupOverlay">
+    <div class="popup-card">
+        <h2 style="color: var(--primary); margin-top: 0; font-size: 1.8rem;">Phase Complete! 🧪</h2>
+        <p style="font-size: 1.1rem; color: #334155; margin-bottom: 5px;">You have successfully logged the data for all 3 temperatures.</p>
+        <p style="font-weight: bold; margin-bottom: 25px;">Please return to the <span style="color: var(--primary);">Lab Procedure</span> tab to continue to the next step.</p>
+        <button onclick="closePopupAndGoToProcedure()" class="global-start-btn" style="margin-top: 0; padding: 12px 20px;">Return to Lab Procedure</button>
+    </div>
+</div>
+
+<header id="main-header">
+    <h1>Virtual Lab: Reaction Rates & Collision Theory</h1>
+</header>
+
+<div class="container">
+    
+    <!-- LEFT: Materials Panel -->
+    <div class="materials-panel">
+        <h2 class="panel-title">🛠️ Materials & Setup</h2>
+        <div class="hint-box" id="actionHint">💡 Step 1: Click a Beaker to fill the Graduated Cylinder.</div>
+        
+        <div class="beaker-row">
+            <div class="source-beaker" data-label="Cold (~5°C)" onclick="fillCylinder('cold')">
+                <div class="liquid cold"></div>
+            </div>
+            <div class="source-beaker" data-label="Room (~22°C)" onclick="fillCylinder('room')">
+                <div class="liquid room"></div>
+            </div>
+            <div class="source-beaker" data-label="Hot (~80°C)" onclick="fillCylinder('hot')">
+                <div class="liquid hot"></div>
+            </div>
+        </div>
+
+        <div class="setup-row">
+            <div class="cylinder-area">
+                <div class="graduated-cylinder" id="cylinder" draggable="false" ondragstart="dragCylinder(event)" onclick="handleCylinderClick()">
+                    <div class="cylinder-marks"></div>
+                    <div class="liquid" id="cylinderLiquid"></div>
+                </div>
+                <span style="margin-top: 10px; font-weight: bold; color: #333; font-size: 0.85rem;">Grad. Cylinder</span>
+            </div>
+
+            <div class="prep-area" id="prepArea">
+                <div class="bottle-btn" onclick="getTablet()">
+                    <div class="antacid-box">ANTACID</div>
+                    Get Tablet
+                </div>
+                
+                <div class="tablet-box" id="tabletBox" draggable="false" ondragstart="dragTablet(event)" onclick="handleTabletClick()">
+                    <span style="color: #cbd5e1; font-size: 0.8rem;" id="tabletPlaceholder">Tray Empty</span>
+                    <div id="tabletVisual" class="tablet-visual"></div>
+                </div>
+                
+                <div class="tools-col">
+                    <button class="tool-btn active-tool" id="btnWhole" disabled onclick="prepTablet('whole')">1. Leave Whole</button>
+                    <button class="tool-btn" id="btnCut" disabled onclick="prepTablet('cut')">2. Cut Pieces</button>
+                    <button class="tool-btn" id="btnCrush" disabled onclick="prepTablet('crush')">3. Crush Powder</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MIDDLE: Reaction Station -->
+    <div class="reactions-panel">
+        <h2 class="panel-title">🧪 Reaction Station</h2>
+        <div class="reaction-station-inner">
+            <div class="rack-area" id="rackArea">
+                <!-- Generated via JS -->
+            </div>
+        </div>
+        <button class="global-start-btn" id="startReactionsBtn" disabled onclick="startAllReactions()">
+            ▶ START ALL READY REACTIONS
+        </button>
+    </div>
+
+    <!-- RIGHT: Assignment Panel -->
+    <div class="assignment-panel">
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('instructionsTab', this)">Lab Procedure</div>
+            <div class="tab" onclick="switchTab('dataTab', this)">Data Table</div>
+            <div class="tab" onclick="switchTab('questionsTab', this)">Questions</div>
+        </div>
+
+        <div class="assignment-scroll">
+            <div id="instructionsTab" class="tab-content active">
+                <div class="phase-box" id="phaseBox">
+                    <h3><span id="phaseTitle">Phase 1: Whole Tablets</span> <span id="phaseCounter" style="color: #64748b; font-size: 0.9rem;">(1 of 3)</span></h3>
+                    <ul>
+                        <li>Use the Materials panel to fill the cylinder with water, then transfer it to a test tube.</li>
+                        <li>Prep a tablet using the <strong id="instructionTool">Leave Whole</strong> tool.</li>
+                        <li>Drop the prepped tablet into the test tube.</li>
+                        <li><strong>Set up ALL 3 test tubes</strong> (Cold, Room, Hot) using this method first.</li>
+                        <li>When ready, click the <strong>START REACTIONS</strong> button to watch them race!</li>
+                    </ul>
+                    <div class="progress-text" id="progressText">Progress: 0 / 3 Tubes Finished</div>
+                    <button class="advance-btn" id="advanceBtn" onclick="nextPhase()">Clean Tubes & Advance Phase</button>
+                </div>
+
+                <div id="completeMsg" style="display: none; padding: 20px; background: #f0fdf4; border: 2px dashed var(--success); border-radius: 8px; text-align: center;">
+                    <h3 style="color: var(--success); margin-top: 0;">🎉 Lab Trials Complete!</h3>
+                    <p>You have successfully tested all variables. Review your Data Table and complete the Guided Questions.</p>
+                </div>
+            </div>
+
+            <div id="dataTab" class="tab-content">
+                <h2 style="margin-top: 0; color: #1e293b;">Experimental Data</h2>
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th>Trial #</th>
+                            <th>Temperature</th>
+                            <th>Particle Size</th>
+                            <th>Reaction Time (s)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableCold">
+                        <tr class="group-header cold-header"><th colspan="4">❄️ Cold Water Trials (~5°C)</th></tr>
+                    </tbody>
+                    <tbody id="tableRoom">
+                        <tr class="group-header room-header"><th colspan="4">🌡️ Room Temp Trials (~22°C)</th></tr>
+                    </tbody>
+                    <tbody id="tableHot">
+                        <tr class="group-header hot-header"><th colspan="4">🔥 Hot Water Trials (~80°C)</th></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- GUIDED QUESTIONS / CER SECTION -->
+            <div id="questionsTab" class="tab-content">
+                <h2 style="margin-top: 0; color: #1e293b;">Discussion & Analysis</h2>
+                
+                <div id="nameInputField">
+                    <label style="font-weight: bold; display: block; margin-bottom: 5px;">Student Name:</label>
+                    <input type="text" id="studentNameInput" class="student-name-input" placeholder="Type your full name here...">
+                </div>
+
+                <div class="question">
+                    <label>1. What pattern did you notice when the tablet was crushed compared to when it was whole?</label>
+                    <textarea class="auto-expand"></textarea>
+                </div>
+                <div class="question">
+                    <label>2. Compare the reaction times for cold, room temperature, and hot water. Which temperature produced the fastest reaction and which produced the slowest?</label>
+                    <textarea class="auto-expand"></textarea>
+                </div>
+                <div class="question">
+                    <label>3. Which combination caused the fastest reaction in the experiment? Explain why you think this happened.</label>
+                    <textarea class="auto-expand"></textarea>
+                </div>
+                <div class="question">
+                    <label>4. Which combination caused the slowest reaction? Explain why this reaction took longer.</label>
+                    <textarea class="auto-expand"></textarea>
+                </div>
+                <div class="question">
+                    <label>5. What were the two variables you changed during the experiment?</label>
+                    <textarea class="auto-expand"></textarea>
+                </div>
+                <div class="question">
+                    <label>6. Why might breaking or crushing a tablet be helpful in real life (for example with medicine or cleaning tablets)?</label>
+                    <textarea class="auto-expand"></textarea>
+                </div>
+                
+                <!-- CER Block -->
+                <div class="question" style="background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #cbd5e1; margin-top: 30px;">
+                    <label style="font-size: 1.2rem; color: var(--primary); margin-bottom: 15px; text-transform: uppercase;">7. CER Analysis</label>
+                    <p style="margin-top: 0; font-size: 1rem; margin-bottom: 20px;"><strong>Question:</strong> What factors affected the reaction rate in this lab?</p>
+                    
+                    <label style="color: #0369a1;"><strong>Claim:</strong> What variables affect the reaction rate?</label>
+                    <textarea class="auto-expand"></textarea>
+                    
+                    <label style="color: #15803d; margin-top: 15px;"><strong>Evidence:</strong> Use specific data averages from your experiment to support your claim.</label>
+                    <textarea class="auto-expand" style="min-height: 100px;"></textarea>
+                    
+                    <label style="color: #b91c1c; margin-top: 15px;"><strong>Reasoning:</strong> Explain <em>why</em> this happened using what you know about collision theory and particle collisions.</label>
+                    <textarea class="auto-expand" style="min-height: 120px;"></textarea>
+                </div>
+
+                <button class="action-btn" onclick="printReport()" style="margin-top: 20px; background-color: #0f172a;">Print / Save as PDF Lab Report</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let cylinderState = { isFull: false, temp: null }; 
+    let trayState = { hasTablet: false, form: null }; 
+    let selectedTool = null; 
+    let currentPhase = 'whole'; 
+    let phaseAlertShown = false; 
+    
+    // Trial Trackers (Counts and Times for Averages)
+    let trialCounts = { cold: 0, room: 0, hot: 0 }; 
+    let trialTimes = { cold: [], room: [], hot:[] };
+
+    const phaseNames = { whole: 'Leave Whole', cut: 'Several Pcs', crush: 'Crushed Powder' };
+    const tubes =[];
+    const timeScale = 0.2; 
+    const reactionMatrix = {
+        room:  { whole: 45.0, cut: 25.0, crush: 15.0 },
+        cold:  { whole: 85.0, cut: 55.0, crush: 35.0 },
+        hot:   { whole: 18.0, cut: 10.0, crush: 6.0  }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+        // Generate Test Tubes
+        const rackArea = document.getElementById('rackArea');
+        for(let i=1; i<=3; i++) {
+            const tubeHtml = `
+                <div class="test-tube-container">
+                    <div class="test-tube" id="tube${i}" data-label="Tube ${i}"
+                         onclick="handleTubeClick(${i})"
+                         ondragover="allowDrop(event, this)" 
+                         ondragenter="allowDrop(event, this)"
+                         ondragleave="leaveDrop(this)" 
+                         ondrop="dropItem(event, ${i})">
+                        <div class="liquid" id="tubeLiquid${i}"></div>
+                        <div class="in-tube-tablet" id="inTubeTablet${i}"></div>
+                    </div>
+                    <div class="timer-display" id="timer${i}">00.0s</div>
+                    <button class="clean-btn" id="cleanBtn${i}" onclick="cleanTube(${i})">Clean</button>
+                </div>
+            `;
+            rackArea.insertAdjacentHTML('beforeend', tubeHtml);
+            tubes[i] = { id: i, state: 'empty', temp: null, form: null, timerId: null, bubbleId: null, timeElapsed: 0 };
+        }
+
+        // Initialize Auto-Expanding Textareas
+        document.querySelectorAll('textarea.auto-expand').forEach(textarea => {
+            // Function to resize based on content
+            const autoResize = () => {
+                textarea.style.height = 'auto'; // Reset height
+                textarea.style.height = (textarea.scrollHeight + 5) + 'px'; // Set to scroll height
+            };
+            // Listen for typing
+            textarea.addEventListener('input', autoResize);
+            // Run once to set initial sizes
+            autoResize();
+        });
+    });
+
+    // Formal Print function
+    function printReport() {
+        // Map student name to header
+        const nameInput = document.getElementById('studentNameInput').value;
+        const namePrint = document.getElementById('printStudentName');
+        namePrint.innerText = nameInput.trim() !== "" ? nameInput : "_______________________";
+
+        // Right before print, forcefully recalculate the exact pixel height needed 
+        // to prevent PDFs from chopping off the text in textareas.
+        document.querySelectorAll('textarea.auto-expand').forEach(textarea => {
+            textarea.style.height = 'auto';
+            textarea.style.height = (textarea.scrollHeight + 10) + 'px';
+        });
+
+        window.print();
+    }
+
+    function updateHint(msg) { document.getElementById('actionHint').innerText = "💡 " + msg; }
+
+    function updateProgress() {
+        if(currentPhase === 'done') return;
+        let completedTubes = 0;
+        for(let i=1; i<=3; i++) { if(tubes[i] && tubes[i].state === 'done') completedTubes++; }
+
+        const pt = document.getElementById('progressText');
+        pt.innerText = `Progress: ${completedTubes} / 3 Tubes Finished`;
+        
+        if(completedTubes === 3) {
+            pt.style.backgroundColor = '#f0fdf4'; pt.style.color = 'var(--success)'; pt.style.borderColor = 'var(--success)';
+            pt.innerText = "All 3 Tubes Complete! Ready to advance.";
+            document.getElementById('advanceBtn').style.display = 'block';
+            updateHint("Phase complete! See the Lab Procedure tab to continue.");
+
+            if (!phaseAlertShown) {
+                phaseAlertShown = true;
+                setTimeout(() => { document.getElementById('phasePopupOverlay').style.display = 'flex'; }, 800);
+            }
+        } else {
+            pt.style.backgroundColor = '#fffbeb'; pt.style.color = 'var(--warning)'; pt.style.borderColor = 'var(--warning)';
+            document.getElementById('advanceBtn').style.display = 'none';
+        }
+    }
+
+    function closePopupAndGoToProcedure() {
+        document.getElementById('phasePopupOverlay').style.display = 'none';
+        switchTab('instructionsTab', document.querySelectorAll('.tab')[0]);
+    }
+
+    function checkStartButton() {
+        let anyReady = false;
+        for(let i=1; i<=3; i++) { if(tubes[i].state === 'ready') anyReady = true; }
+        document.getElementById('startReactionsBtn').disabled = !anyReady;
+    }
+
+    function nextPhase() {
+        for(let i=1; i<=3; i++) cleanTube(i);
+        phaseAlertShown = false; 
+
+        if(currentPhase === 'whole') {
+            currentPhase = 'cut';
+            document.getElementById('phaseTitle').innerText = "Phase 2: Cut Tablets";
+            document.getElementById('phaseCounter').innerText = "(2 of 3)";
+            document.getElementById('instructionTool').innerText = "Cut Pieces";
+            document.getElementById('btnWhole').classList.remove('active-tool');
+            document.getElementById('btnCut').classList.add('active-tool');
+            updateHint("Phase 2 Unlocked! Fill test tubes and prep cut tablets.");
+        } 
+        else if(currentPhase === 'cut') {
+            currentPhase = 'crush';
+            document.getElementById('phaseTitle').innerText = "Phase 3: Crushed Tablets";
+            document.getElementById('phaseCounter').innerText = "(3 of 3)";
+            document.getElementById('instructionTool').innerText = "Crush Powder";
+            document.getElementById('btnCut').classList.remove('active-tool');
+            document.getElementById('btnCrush').classList.add('active-tool');
+            document.getElementById('advanceBtn').innerText = "Finish Lab";
+            updateHint("Phase 3 Unlocked! Fill test tubes and prep crushed tablets.");
+        }
+        else if(currentPhase === 'crush') {
+            currentPhase = 'done';
+            document.getElementById('phaseBox').style.display = 'none';
+            document.getElementById('completeMsg').style.display = 'block';
+            updateHint("Lab complete! Review your Data Table and answer the questions.");
+        }
+        updateProgress();
+    }
+
+    function fillCylinder(temp) {
+        if(cylinderState.isFull) return;
+        const cyl = document.getElementById('cylinder');
+        const cylLiq = document.getElementById('cylinderLiquid');
+        cylLiq.style.height = '70%'; cylLiq.className = `liquid ${temp}`;
+        cylinderState.isFull = true; cylinderState.temp = temp; cyl.draggable = true;
+        updateHint("Cylinder filled! Click it, then click an empty Test Tube to pour.");
+    }
+
+    function handleCylinderClick() {
+        if (!cylinderState.isFull) return;
+        if (selectedTool === 'cylinder') {
+            selectedTool = null; document.getElementById('cylinder').classList.remove('selected-tool');
+            updateHint("Cylinder deselected.");
+        } else {
+            selectedTool = 'cylinder';
+            document.getElementById('cylinder').classList.add('selected-tool');
+            document.getElementById('tabletBox').classList.remove('selected-tool');
+            updateHint("Cylinder selected! Click an empty Test Tube in the center panel.");
+        }
+    }
+
+    function emptyCylinder() {
+        const cyl = document.getElementById('cylinder');
+        const cylLiq = document.getElementById('cylinderLiquid');
+        cylLiq.style.height = '0'; cylLiq.className = 'liquid';
+        cylinderState.isFull = false; cylinderState.temp = null; cyl.draggable = false;
+    }
+
+    function getTablet() {
+        if(trayState.hasTablet) { alert("Tablet already on tray!"); return; }
+        trayState.hasTablet = true; trayState.form = null;
+        document.getElementById('tabletPlaceholder').style.display = 'none';
+        
+        const visual = document.getElementById('tabletVisual');
+        visual.className = ''; void visual.offsetWidth; 
+        visual.className = 'tablet-visual tablet-whole';
+        
+        document.getElementById('btnWhole').disabled = currentPhase !== 'whole';
+        document.getElementById('btnCut').disabled = currentPhase !== 'cut';
+        document.getElementById('btnCrush').disabled = currentPhase !== 'crush';
+        
+        document.getElementById('tabletBox').draggable = false;
+        document.getElementById('tabletBox').classList.remove('draggable');
+        updateHint("Tablet on tray! Click the active Tool button (1, 2, or 3) to prep it.");
+    }
+
+    function prepTablet(form) {
+        if(!trayState.hasTablet) return;
+        trayState.form = form;
+        const visual = document.getElementById('tabletVisual');
+        if(form === 'whole') visual.className = 'tablet-visual tablet-whole';
+        if(form === 'cut') { visual.innerHTML = '<div></div><div></div><div></div><div></div>'; visual.className = 'tablet-visual tablet-cut'; }
+        if(form === 'crush') { visual.innerHTML = ''; visual.className = 'tablet-visual tablet-crushed'; }
+
+        document.getElementById('btnWhole').disabled = true;
+        document.getElementById('btnCut').disabled = true;
+        document.getElementById('btnCrush').disabled = true;
+
+        const box = document.getElementById('tabletBox');
+        box.draggable = true; box.classList.add('draggable');
+        updateHint("Tablet ready! Click the Tray, then click a filled Test Tube below to set it up.");
+    }
+
+    function handleTabletClick() {
+        if (!trayState.hasTablet || trayState.form === null) return;
+        if (selectedTool === 'tablet') {
+            selectedTool = null; document.getElementById('tabletBox').classList.remove('selected-tool');
+            updateHint("Tablet deselected.");
+        } else {
+            selectedTool = 'tablet';
+            document.getElementById('tabletBox').classList.add('selected-tool');
+            document.getElementById('cylinder').classList.remove('selected-tool');
+            updateHint("Tablet selected! Click a filled Test Tube in the center panel.");
+        }
+    }
+
+    function clearTabletTray() {
+        trayState.hasTablet = false; trayState.form = null;
+        document.getElementById('tabletPlaceholder').style.display = 'block';
+        document.getElementById('tabletVisual').className = 'tablet-visual';
+        document.getElementById('tabletVisual').innerHTML = '';
+        const box = document.getElementById('tabletBox');
+        box.draggable = false; box.classList.remove('draggable', 'selected-tool');
+    }
+
+    function handleTubeClick(id) {
+        if (selectedTool === 'cylinder') processDrop('cylinder', id);
+        else if (selectedTool === 'tablet') processDrop('tablet', id);
+    }
+
+    function processDrop(itemType, tubeId) {
+        const tubeObj = tubes[tubeId];
+
+        if(itemType === "cylinder") {
+            if(tubeObj.state !== 'empty') { alert("This test tube already has water in it!"); return; }
+            if(!cylinderState.isFull) return;
+
+            tubeObj.state = 'filled'; tubeObj.temp = cylinderState.temp;
+            const tubeLiq = document.getElementById(`tubeLiquid${tubeId}`);
+            tubeLiq.className = `liquid ${cylinderState.temp}`; tubeLiq.style.height = '60%';
+            
+            emptyCylinder();
+            updateHint("Water poured. Get an Antacid Tablet.");
+        } 
+        else if(itemType === "tablet") {
+            if(tubeObj.state === 'empty') { alert("Add water to this test tube first!"); return; }
+            if(tubeObj.state === 'ready') { alert("There is already a tablet in this tube!"); return; }
+            if(tubeObj.state === 'reacting' || tubeObj.state === 'done') { alert("Reaction finished. Clean it first."); return; }
+
+            tubeObj.state = 'ready';
+            tubeObj.form = trayState.form;
+            clearTabletTray();
+            
+            const tubeTabletVisual = document.getElementById(`inTubeTablet${tubeId}`);
+            tubeTabletVisual.className = `in-tube-tablet ${tubeObj.form}`;
+            tubeTabletVisual.style.display = 'block';
+            tubeTabletVisual.style.transform = 'translateX(-50%) scale(1)';
+            tubeTabletVisual.style.opacity = '1';
+
+            checkStartButton();
+            updateHint("Tablet added! Prep more tubes, or click START REACTIONS.");
+        }
+
+        selectedTool = null;
+        document.getElementById('cylinder').classList.remove('selected-tool');
+        if(document.getElementById('tabletBox')) document.getElementById('tabletBox').classList.remove('selected-tool');
+    }
+
+    function dragCylinder(e) { e.dataTransfer.setData("text/plain", "cylinder"); }
+    function dragTablet(e) { 
+        if (!trayState.hasTablet || trayState.form === null) { e.preventDefault(); return; }
+        e.dataTransfer.setData("text/plain", "tablet"); 
+    }
+    function allowDrop(e, el) { e.preventDefault(); el.classList.add('highlight'); }
+    function leaveDrop(el) { el.classList.remove('highlight'); }
+    function dropItem(e, tubeId) {
+        e.preventDefault(); document.getElementById(`tube${tubeId}`).classList.remove('highlight');
+        processDrop(e.dataTransfer.getData("text/plain"), tubeId);
+    }
+
+    function startAllReactions() {
+        let started = false;
+        for(let i=1; i<=3; i++) {
+            if(tubes[i].state === 'ready') {
+                startReaction(i); started = true;
+            }
+        }
+        if(started) {
+            document.getElementById('startReactionsBtn').disabled = true;
+            updateHint("Reactions running! Watch the tablets dissolve.");
+        }
+    }
+
+    function startReaction(id) {
+        const tubeObj = tubes[id];
+        tubeObj.state = 'reacting';
+        
+        const tubeTabletVisual = document.getElementById(`inTubeTablet${id}`);
+        const targetTime = reactionMatrix[tubeObj.temp][tubeObj.form];
+        const finalTargetTime = targetTime + (Math.random() * (targetTime * 0.1) - (targetTime * 0.05)); 
+        tubeObj.timeElapsed = 0;
+        
+        let bubbleIntensity = tubeObj.form === 'crush' ? 20 : (tubeObj.form === 'cut' ? 40 : 80);
+        tubeObj.bubbleId = setInterval(() => createBubble(id), bubbleIntensity);
+
+        const timerEl = document.getElementById(`timer${id}`);
+        tubeObj.timerId = setInterval(() => {
+            tubeObj.timeElapsed += 0.1;
+            timerEl.innerText = tubeObj.timeElapsed.toFixed(1) + "s";
+            
+            const percentDone = tubeObj.timeElapsed / finalTargetTime;
+            tubeTabletVisual.style.transform = `translateX(-50%) scale(${1 - percentDone})`;
+            tubeTabletVisual.style.opacity = 1 - percentDone;
+
+            if(tubeObj.timeElapsed >= finalTargetTime) endReaction(id, tubeObj.timeElapsed.toFixed(1));
+        }, 100 * timeScale);
+    }
+
+    function endReaction(id, finalTime) {
+        const tubeObj = tubes[id];
+        clearInterval(tubeObj.timerId); clearInterval(tubeObj.bubbleId);
+        tubeObj.state = 'done';
+        
+        document.getElementById(`inTubeTablet${id}`).style.display = 'none'; 
+        document.getElementById(`cleanBtn${id}`).style.display = 'block';
+
+        logData(tubeObj.temp, tubeObj.form, finalTime);
+        updateProgress();
+        checkStartButton();
+        
+        if (currentPhase !== 'done' && !phaseAlertShown) updateHint("Trial complete! Make sure all 3 tubes finish.");
+    }
+
+    function createBubble(id) {
+        const tubeEl = document.getElementById(`tube${id}`);
+        const bubble = document.createElement('div');
+        bubble.classList.add('bubble');
+        bubble.style.width = (Math.random() * 8 + 3) + 'px';
+        bubble.style.height = bubble.style.width;
+        bubble.style.left = (Math.random() * 60 + 20) + '%';
+        const speed = Math.random() * 0.5 + 0.6;
+        bubble.style.animationDuration = speed + 's';
+        tubeEl.appendChild(bubble);
+        setTimeout(() => { if(tubeEl.contains(bubble)) tubeEl.removeChild(bubble); }, speed * 1000);
+    }
+
+    function cleanTube(id) {
+        const tubeObj = tubes[id];
+        tubeObj.state = 'empty'; tubeObj.temp = null; tubeObj.form = null;
+        document.getElementById(`tubeLiquid${id}`).style.height = '0';
+        document.getElementById(`tubeLiquid${id}`).className = 'liquid';
+        document.getElementById(`inTubeTablet${id}`).style.display = 'none';
+        document.getElementById(`timer${id}`).innerText = "00.0s";
+        document.getElementById(`cleanBtn${id}`).style.display = 'none';
+
+        const tubeEl = document.getElementById(`tube${id}`);
+        tubeEl.querySelectorAll('.bubble').forEach(b => b.remove());
+        updateProgress();
+        checkStartButton();
+    }
+
+    function logData(temp, form, time) {
+        trialCounts[temp]++; 
+        trialTimes[temp].push(parseFloat(time));
+
+        const tableId = `table${temp.charAt(0).toUpperCase() + temp.slice(1)}`;
+        const tbody = document.getElementById(tableId);
+        
+        const tempStr = temp.charAt(0).toUpperCase() + temp.slice(1) + " Water";
+        const row = document.createElement('tr');
+        
+        row.innerHTML = `<td>${trialCounts[temp]}</td><td>${tempStr}</td><td>${phaseNames[form]}</td><td style="font-weight: bold; color: var(--primary);">${time}</td>`;
+        tbody.appendChild(row);
+
+        if(trialCounts[temp] === 3) {
+            const sum = trialTimes[temp].reduce((a, b) => a + b, 0);
+            const avg = (sum / 3).toFixed(1);
+            
+            const avgRow = document.createElement('tr');
+            avgRow.className = "average-row";
+            avgRow.innerHTML = `<td colspan="3" style="text-align: right; padding-right: 15px;"><strong>Average Reaction Time:</strong></td><td style="color: var(--success); font-size: 1.05rem;">${avg} s</td>`;
+            tbody.appendChild(avgRow);
+        }
+        
+        // Auto-switch to data tab so they see it log, but don't do it if we are ready for the popup
+        if(trialCounts.cold + trialCounts.room + trialCounts.hot < 9) {
+            switchTab('dataTab', document.querySelectorAll('.tab')[1]);
+        }
+    }
+
+    function switchTab(tabId, tabElement) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        tabElement.classList.add('active');
+    }
+</script>
+
+</body>
+</html>
